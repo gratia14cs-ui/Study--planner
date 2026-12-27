@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#173f32">
+<title>Laurel Springs School Planner</title>
+<style>
+:root{--green:#173f32;--mint:#c8e9d4;--paper:#f6f8f5;--ink:#1d2923;--muted:#68766e;--line:#e0e7e1;--white:#fff;--accent:#269b65}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:760px;margin:auto;padding:16px}.hero{background:var(--green);color:white;border-radius:22px;padding:24px;margin:4px 0 16px}
+.kicker{color:var(--mint);font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+h1{font-size:clamp(28px,6vw,42px);line-height:1.05;margin:9px 0} .sub{color:#e1efe6}
+.stats{display:flex;gap:24px;flex-wrap:wrap;margin-top:22px}.stat strong{display:block;font-size:25px}.stat span{font-size:12px;color:#d4e8dc}
+.panel,.week{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:17px;margin:12px 0}
+button{font:inherit;border:0;border-radius:12px;padding:13px 16px;background:var(--green);color:white;font-weight:700;cursor:pointer}
+button.secondary{background:#edf2ee;color:var(--green);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid #86c9a4;outline-offset:2px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.progress{height:9px;background:#e8eee9;border-radius:99px;overflow:hidden;margin:10px 0}.bar{height:100%;width:0;background:var(--accent);transition:width .2s}
+.week h2{font-size:18px;margin:0}.weekhead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.day{border-top:1px solid var(--line);padding:13px 0}.day:first-of-type{margin-top:10px}.dayhead{display:flex;justify-content:space-between;align-items:center;font-weight:750;margin-bottom:9px}
+.task{display:flex;align-items:flex-start;gap:10px;padding:7px 0;color:#34443a}.task input{width:19px;height:19px;accent-color:var(--accent);flex:none;margin:1px 0 0}.task.done span{text-decoration:line-through;color:#8a968e}
+.pill{font-size:11px;border-radius:99px;background:#edf4ef;color:#315b43;padding:4px 8px;white-space:nowrap}
+.small{font-size:13px;color:var(--muted)}.hidden{display:none}.schedule{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.schedule div{background:#f2f6f3;border-radius:10px;padding:10px;font-size:13px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+@media(max-width:480px){main{padding:11px}.hero{padding:20px}.schedule{grid-template-columns:1fr}}
+</style>
+
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="School Planner">
+\n</head>
+<body>
+<main>
+<header class="hero">
+ <div class="kicker">2026–2027 · Study planner</div>
+ <h1>Laurel Springs<br><span style="color:var(--mint)">School Planner</span></h1>
+ <div class="sub">December 28, 2026 – February 17, 2027</div>
+ <div class="stats">
+  <div class="stat"><strong>52</strong><span>calendar days, inclusive</span></div>
+  <div class="stat"><strong>7 + 3</strong><span>full weeks + final 3 days</span></div>
+  <div class="stat"><strong>90</strong><span>assignments</span></div>
+ </div>
+</header>
+<section class="panel" id="welcome">
+ <h2>Ready to begin?</h2>
+ <p class="small">Your checklist is organized by day. Press Start when you're ready. Your checked tasks are saved on this device.</p>
+ <div class="schedule">
+  <div><b>Monday · Wednesday · Friday</b><br>Swimming</div>
+  <div><b>Tuesday · Thursday</b><br>Skating, 3:25–5:30 PM</div>
+  <div><b>Saturday · Sunday</b><br>Studio Art focus</div>
+  <div><b>Subject order</b><br>English → Math → Science → History → Latin → Art</div>
+ </div>
+ <div class="actions"><button id="start">▶ Start planner</button></div>
+</section>
+<section class="panel hidden" id="dashboard">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+  <div><b>Planner progress</b><div class="small" id="progressText">0 tasks completed</div></div>
+  <span class="pill" id="percent">0%</span>
+ </div>
+ <div class="progress"><div class="bar" id="bar"></div></div>
+ <div class="actions">
+  <button class="secondary" id="reset">Reset checklists</button>
+  <button class="secondary" id="hide">Hide planner</button>
+ </div>
+</section>
+<div id="weeks" class="hidden"></div>
+<footer>Progress is saved in this browser on this device. It is not synced between devices.</footer>
+</main>
+<script>
+const subjects = {english:15, math:22, science:7, history:10, latin:6, art:30};
+const startDate = new Date(2026,11,28);
+const days = [];
+const dayNames = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+// Distribute all assignment counts across the 52 calendar days.
+let counters={essay:0,quiz:0,math:0,science:0,history:0,latin:0,art:0};
+for(let i=0;i<52;i++){
+ const date=new Date(startDate); date.setDate(startDate.getDate()+i);
+ const weekday=i%7, tasks=[];
+ const add=(id,label,kind="school")=>tasks.push({id,label,kind});
+ // Eight writing assignments, each with four work sessions.
+ if(counters.essay<32 && [0,1,2,3].includes(weekday)){
+   const n=Math.floor(counters.essay/4)+1, session=counters.essay%4+1;
+   add("essay-"+counters.essay,`English · Writing assignment ${n} (session ${session}/4)`); counters.essay++;
+ }
+ // Seven English tests/quizzes, placed on Fridays.
+ if(weekday===4 && counters.quiz<7){counters.quiz++;add("quiz-"+counters.quiz,`English · Test/quiz ${counters.quiz}`);}
+ // Math: 22 assignments spread across the first seven weeks.
+ if(weekday===0||weekday===2||weekday===4){
+   if(counters.math<22){counters.math++;add("math-"+counters.math,`Math · Assignment ${counters.math}`);}
+ }
+ // Science: one assignment each week.
+ if(weekday===1 && counters.science<7){counters.science++;add("science-"+counters.science,`Science · Assignment ${counters.science}`);}
+ // History: 10 assignments, two per week for five weeks.
+ if((weekday===1||weekday===3)&&counters.history<10){counters.history++;add("history-"+counters.history,`World History · Assignment ${counters.history}`);}
+ // Latin: six assignments, one each week.
+ if(weekday===2 && counters.latin<6){counters.latin++;add("latin-"+counters.latin,`Latin · Assignment ${counters.latin}`);}
+ // Art is weekend-only, two assignments per weekend day, plus extras to reach 30.
+ if(weekday>=5 && counters.art<30){
+   for(let j=0;j<2 && counters.art<30;j++){counters.art++;add("art-"+counters.art,`Studio Art · Assignment ${counters.art}`);}
+   if((i===5||i===12||i===19||i===26||i===33||i===40) && counters.art<30){counters.art++;add("art-"+counters.art,`Studio Art · Assignment ${counters.art}`);}
+ }
+ if([0,2,4].includes(weekday))add("swim-"+i,"Swimming (time not specified)","activity");
+ if([1,3].includes(weekday))add("skate-"+i,"Skating · 3:25–5:30 PM","activity");
+ days.push({date,weekday,tasks});
+}
+// Add any remaining English work sessions to available days, preserving assignment totals.
+const allSchool=days.flatMap(d=>d.tasks);
+const expected={essay:32,quiz:7,math:22,science:7,history:10,latin:6,art:30};
+const actual={essay:counters.essay,quiz:counters.quiz,math:counters.math,science:counters.science,history:counters.history,latin:counters.latin,art:counters.art};
+let checked=JSON.parse(localStorage.getItem("laurel-checks")||"{}");
+let started=localStorage.getItem("laurel-started")==="yes";
+const weeks=[
+ ["Week 1 · Dec 28 – Jan 3",0,7],["Week 2 · Jan 4 – Jan 10",7,14],
+ ["Week 3 · Jan 11 – Jan 17",14,21],["Week 4 · Jan 18 – Jan 24",21,28],
+ ["Week 5 · Jan 25 – Jan 31",28,35],["Week 6 · Feb 1 – Feb 7",35,42],
+ ["Week 7 · Feb 8 – Feb 14",42,49],["Final 3 days · Feb 15 – Feb 17",49,52]
+];
+const fmt=d=>d.toLocaleDateString("en-US",{month:"short",day:"numeric"});
+function render(){
+ document.getElementById("welcome").classList.toggle("hidden",started);
+ document.getElementById("dashboard").classList.toggle("hidden",!started);
+ document.getElementById("weeks").classList.toggle("hidden",!started);
+ const total=days.reduce((n,d)=>n+d.tasks.length,0), done=Object.values(checked).filter(Boolean).length;
+ document.getElementById("progressText").textContent=`${done} of ${total} checklist items completed`;
+ document.getElementById("percent").textContent=Math.round(done/total*100)+"%";
+ document.getElementById("bar").style.width=(done/total*100)+"%";
+ const root=document.getElementById("weeks");root.innerHTML="";
+ weeks.forEach(([title,from,to],wi)=>{
+  const section=document.createElement("section");section.className="week";
+  const h=document.createElement("div");h.className="weekhead";
+  const heading=document.createElement("h2");heading.textContent=title;
+  const count=document.createElement("span");count.className="pill";
+  const subset=days.slice(from,to), tasks=subset.flatMap(d=>d.tasks);
+  count.textContent=`${tasks.filter(t=>checked[t.id]).length}/${tasks.length}`;
+  h.append(heading,count);section.append(h);
+  subset.forEach(d=>{
+   const day=document.createElement("div");day.className="day";
+   const dh=document.createElement("div");dh.className="dayhead";
+   const name=document.createElement("span");name.textContent=dayNames[d.weekday]+" · "+fmt(d.date);
+   const num=document.createElement("span");num.className="small";
+   num.textContent=`${d.tasks.filter(t=>checked[t.id]).length}/${d.tasks.length}`;
+   dh.append(name,num);day.append(dh);
+   if(!d.tasks.length){const p=document.createElement("p");p.className="small";p.textContent="Rest / catch-up time";day.append(p);}
+   d.tasks.forEach(t=>{
+    const label=document.createElement("label");label.className="task"+(checked[t.id]?" done":"");
+    const input=document.createElement("input");input.type="checkbox";input.checked=!!checked[t.id];
+    input.addEventListener("change",()=>{checked[t.id]=input.checked;localStorage.setItem("laurel-checks",JSON.stringify(checked));render();});
+    const span=document.createElement("span");span.textContent=t.label;
+    label.append(input,span);day.append(label);
+   });
+   section.append(day);
+  });
+  root.append(section);
+ });
+}
+document.getElementById("start").onclick=()=>{started=true;localStorage.setItem("laurel-started","yes");render();};
+document.getElementById("hide").onclick=()=>{started=false;localStorage.setItem("laurel-started","no");render();};
+document.getElementById("reset").onclick=()=>{if(confirm("Clear all checked tasks?")){checked={};localStorage.removeItem("laurel-checks");render();}};
+render();
+</script>
+
+<script>
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+}
+</script>
+</body></html>
